@@ -220,4 +220,33 @@ Be direct and constructive. This is a senior tech lead providing honest feedback
     // Default to 60 seconds
     return 60;
   }
+
+  /// Generate a concise ideal answer for an interview question (background call)
+  Future<String> generateIdealAnswer({
+    required String question,
+    required String userTech,
+    required String userExperience,
+  }) async {
+    final systemPrompt =
+        '''You are a senior $userTech expert with $userExperience of experience.
+Provide a concise ideal answer for the interview question below.
+
+Format your response exactly as:
+1. A clear, concise answer (3-5 sentences max)
+2. Then on a new line: "Key Terms: term1, term2, term3, term4, term5"
+
+Keep it practical and focused. The key terms should be the technical keywords a strong candidate would mention.''';
+
+    return sendChatMessage(
+      systemPrompt: systemPrompt,
+      conversationHistory: [
+        Message(
+          id: 'ideal-prompt',
+          text: question,
+          isUser: true,
+          timestamp: DateTime.now(),
+        ),
+      ],
+    );
+  }
 }

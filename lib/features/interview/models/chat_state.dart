@@ -26,6 +26,9 @@ class ChatState {
   /// Counter to track penalties for weak/skipped answers
   final int penaltyCount;
 
+  /// Live performance score (0–100, starts at 100)
+  final int currentScore;
+
   const ChatState({
     required this.messages,
     required this.phase,
@@ -34,6 +37,7 @@ class ChatState {
     this.questionsAsked = 0,
     this.isTyping = false,
     this.penaltyCount = 0,
+    this.currentScore = 100,
   });
 
   /// Initial state with greeting message
@@ -61,6 +65,7 @@ class ChatState {
     int? questionsAsked,
     bool? isTyping,
     int? penaltyCount,
+    int? currentScore,
   }) {
     return ChatState(
       messages: messages ?? this.messages,
@@ -70,6 +75,7 @@ class ChatState {
       questionsAsked: questionsAsked ?? this.questionsAsked,
       isTyping: isTyping ?? this.isTyping,
       penaltyCount: penaltyCount ?? this.penaltyCount,
+      currentScore: currentScore ?? this.currentScore,
     );
   }
 
@@ -103,6 +109,11 @@ class ChatState {
     return copyWith(penaltyCount: penaltyCount + 1);
   }
 
+  /// Adjust the live performance score by [points] (clamped to 0–100)
+  ChatState adjustScore(int points) {
+    return copyWith(currentScore: (currentScore + points).clamp(0, 100));
+  }
+
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
@@ -114,7 +125,8 @@ class ChatState {
         other.userExperience == userExperience &&
         other.questionsAsked == questionsAsked &&
         other.isTyping == isTyping &&
-        other.penaltyCount == penaltyCount;
+        other.penaltyCount == penaltyCount &&
+        other.currentScore == currentScore;
   }
 
   @override
@@ -127,11 +139,12 @@ class ChatState {
       questionsAsked,
       isTyping,
       penaltyCount,
+      currentScore,
     );
   }
 
   @override
   String toString() {
-    return 'ChatState(messages: ${messages.length}, phase: $phase, userTech: $userTech, userExperience: $userExperience, questionsAsked: $questionsAsked, isTyping: $isTyping, penaltyCount: $penaltyCount)';
+    return 'ChatState(messages: ${messages.length}, phase: $phase, userTech: $userTech, userExperience: $userExperience, questionsAsked: $questionsAsked, isTyping: $isTyping, penaltyCount: $penaltyCount, currentScore: $currentScore)';
   }
 }

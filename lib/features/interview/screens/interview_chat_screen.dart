@@ -2,11 +2,12 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../providers/chat_provider.dart';
-import '../models/message.dart';
 import '../widgets/chat_bubble.dart';
 import '../widgets/typing_indicator.dart';
 import '../widgets/chat_input_field.dart';
+import '../widgets/live_score_header.dart';
 import '../../analysis/models/rate_limit_exception.dart';
 
 /// Main screen for AI Mock Interview chat
@@ -43,6 +44,82 @@ class _InterviewChatScreenState extends ConsumerState<InterviewChatScreen> {
     }
   }
 
+  /// Show the ideal solution in a ModalBottomSheet
+  void _showSolutionSheet(BuildContext context, String idealAnswer) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFFFFFFFF),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        return DraggableScrollableSheet(
+          initialChildSize: 0.5,
+          minChildSize: 0.3,
+          maxChildSize: 0.85,
+          expand: false,
+          builder: (context, scrollController) {
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+              child: ListView(
+                controller: scrollController,
+                children: [
+                  // Drag handle
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 20),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE0E0E0),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+
+                  // Header
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.lightbulb,
+                        size: 20,
+                        color: Color(0xFF000000),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'How to improve your answer:',
+                        style: GoogleFonts.robotoMono(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF000000),
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 4),
+                  const Divider(color: Color(0xFFE0E0E0)),
+                  const SizedBox(height: 12),
+
+                  // Ideal answer content
+                  SelectableText(
+                    idealAnswer,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      height: 1.7,
+                      color: Color(0xFF212121),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final chatStateAsync = ref.watch(chatControllerProvider);
@@ -68,7 +145,7 @@ class _InterviewChatScreenState extends ConsumerState<InterviewChatScreen> {
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
           child: Container(
-            color: const Color(0xFF000000).withOpacity(0.1),
+            color: const Color(0xFF000000).withValues(alpha: 26),
             height: 1,
           ),
         ),
@@ -82,6 +159,9 @@ class _InterviewChatScreenState extends ConsumerState<InterviewChatScreen> {
 
           return Column(
             children: [
+              // Live performance score header
+              LiveScoreHeader(score: chatState.currentScore),
+
               // Chat messages list
               Expanded(
                 child: ListView.builder(
@@ -90,7 +170,30 @@ class _InterviewChatScreenState extends ConsumerState<InterviewChatScreen> {
                   itemCount: chatState.messages.length,
                   itemBuilder: (context, index) {
                     final message = chatState.messages[index];
-                    return ChatBubble(message: message);
+
+                    // Determine if "See Solution" should be shown:
+                    // 1. AI message (not user)
+                    // 2. Has an idealAnswer loaded
+                    // 3. The next message in the list is a user message
+                    //    (meaning the user has already answered)
+                    bool shouldShowSolution = false;
+                    if (!message.isUser &&
+                        message.idealAnswer != null &&
+                        index + 1 < chatState.messages.length &&
+                        chatState.messages[index + 1].isUser) {
+                      shouldShowSolution = true;
+                    }
+
+                    return ChatBubble(
+                      message: message,
+                      showSolutionButton: shouldShowSolution,
+                      onSeeSolution: shouldShowSolution
+                          ? () => _showSolutionSheet(
+                              context,
+                              message.idealAnswer!,
+                            )
+                          : null,
+                    );
                   },
                 ),
               ),

@@ -18,12 +18,16 @@ class Message {
   /// Whether this message triggered a penalty (low-effort/skip)
   final bool isPenalized;
 
+  /// Optional ideal answer for AI question messages (hidden until revealed)
+  final String? idealAnswer;
+
   const Message({
     required this.id,
     required this.text,
     required this.isUser,
     required this.timestamp,
     this.isPenalized = false,
+    this.idealAnswer,
   });
 
   /// Factory constructor to create Message from JSON
@@ -34,6 +38,7 @@ class Message {
       isUser: json['isUser'] as bool,
       timestamp: DateTime.parse(json['timestamp'] as String),
       isPenalized: json['isPenalized'] as bool? ?? false,
+      idealAnswer: json['idealAnswer'] as String?,
     );
   }
 
@@ -45,6 +50,7 @@ class Message {
       'isUser': isUser,
       'timestamp': timestamp.toIso8601String(),
       'isPenalized': isPenalized,
+      'idealAnswer': idealAnswer,
     };
   }
 
@@ -55,6 +61,7 @@ class Message {
     bool? isUser,
     DateTime? timestamp,
     bool? isPenalized,
+    String? idealAnswer,
   }) {
     return Message(
       id: id ?? this.id,
@@ -62,6 +69,7 @@ class Message {
       isUser: isUser ?? this.isUser,
       timestamp: timestamp ?? this.timestamp,
       isPenalized: isPenalized ?? this.isPenalized,
+      idealAnswer: idealAnswer ?? this.idealAnswer,
     );
   }
 
@@ -74,16 +82,17 @@ class Message {
         other.text == text &&
         other.isUser == isUser &&
         other.timestamp == timestamp &&
-        other.isPenalized == isPenalized;
+        other.isPenalized == isPenalized &&
+        other.idealAnswer == idealAnswer;
   }
 
   @override
   int get hashCode {
-    return Object.hash(id, text, isUser, timestamp, isPenalized);
+    return Object.hash(id, text, isUser, timestamp, isPenalized, idealAnswer);
   }
 
   @override
   String toString() {
-    return 'Message(id: $id, text: $text, isUser: $isUser, timestamp: $timestamp, isPenalized: $isPenalized)';
+    return 'Message(id: $id, text: $text, isUser: $isUser, timestamp: $timestamp, isPenalized: $isPenalized, idealAnswer: ${idealAnswer != null ? "..." : "null"})';
   }
 }

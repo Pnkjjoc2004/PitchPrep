@@ -170,7 +170,7 @@ Then immediately ask the next question.''';
       );
 
       state = AsyncValue.data(
-        currentState.addMessage(penaltyMsg).setTyping(false),
+        currentState.addMessage(penaltyMsg).adjustScore(-10).setTyping(false),
       );
 
       // Continue to ask next question
@@ -230,10 +230,60 @@ Then immediately ask the next question.''';
       timestamp: DateTime.now(),
     );
 
-    // Increment questions asked
+    // Check for positive feedback and adjust score
+    final scoreBoost = _containsPositiveFeedback(aiResponse) ? 5 : 0;
+
+    // Increment questions asked and apply score boost
     state = AsyncValue.data(
-      currentState.addMessage(aiMsg).incrementQuestionsAsked().setTyping(false),
+      currentState
+          .addMessage(aiMsg)
+          .incrementQuestionsAsked()
+          .adjustScore(scoreBoost)
+          .setTyping(false),
     );
+
+    // Fire-and-forget: generate ideal answer in the background
+    _fetchAndAttachIdealAnswer(aiMsg.id, aiResponse);
+  }
+
+  /// Background: generate the ideal answer for a question and attach it
+  Future<void> _fetchAndAttachIdealAnswer(
+    String messageId,
+    String questionText,
+  ) async {
+    try {
+      final currentState = state.value;
+      if (currentState == null ||
+          currentState.userTech == null ||
+          currentState.userExperience == null) {
+        return;
+      }
+
+      final idealAnswer = await _service.generateIdealAnswer(
+        question: questionText,
+        userTech: currentState.userTech!,
+        userExperience: currentState.userExperience!,
+      );
+
+      _updateMessageIdealAnswer(messageId, idealAnswer);
+    } catch (_) {
+      // Non-critical — silently ignore if ideal answer generation fails
+    }
+  }
+
+  /// Update a specific message's idealAnswer in the current state
+  void _updateMessageIdealAnswer(String messageId, String idealAnswer) {
+    final currentState = state.value;
+    if (currentState == null) return;
+
+    final updatedMessages = currentState.messages.map((msg) {
+      if (msg.id == messageId) {
+        return msg.copyWith(idealAnswer: idealAnswer);
+      }
+      return msg;
+    }).toList();
+
+    state = AsyncValue.data(currentState.copyWith(messages: updatedMessages));
   }
 
   /// Provide final feedback when interview is completed
@@ -393,15 +443,34 @@ Then immediately ask the next question.''';
       timestamp: DateTime.now(),
     );
 
-    // Update state with both messages and increment penalty count
+    // Update state with both messages, increment penalty, and deduct score
     state = AsyncValue.data(
       currentState
           .addMessage(userMsg)
           .addMessage(systemMsg)
-          .incrementPenaltyCount(),
+          .incrementPenaltyCount()
+          .adjustScore(-10),
     );
 
     // Automatically ask the next question
     await _askNextQuestion();
+  }
+
+  /// Check if AI response contains positive feedback keywords
+  bool _containsPositiveFeedback(String response) {
+    final lower = response.toLowerCase();
+    const positiveKeywords = [
+      'strong answer',
+      'excellent',
+      'great answer',
+      'well done',
+      'good answer',
+      'impressive',
+      'spot on',
+      'perfectly',
+      'exactly right',
+      'very good',
+    ];
+    return positiveKeywords.any((keyword) => lower.contains(keyword));
   }
 }
